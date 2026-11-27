@@ -1,0 +1,13 @@
+- name: Initialize configured Kafka topics
+  ansible.builtin.command:
+    argv:
+      - "{{ app_directory }}/rupert_venv/bin/python"
+      - "{{ app_directory }}/bin/init_topics.py"
+      - --config-file
+      - "{{ app_directory }}/cfg/rupert_config.json"
+  register: rupert_topic_initialization
+  changed_when: "'Creating Kafka topics:' in rupert_topic_initialization.stdout"
+  retries: 3
+  delay: 5
+  until: rupert_topic_initialization.rc == 0
+  when: not ansible_check_mode

@@ -1,0 +1,8 @@
+all:
+  children:
+    rupert:
+      hosts:
+        rupert-dev-00:
+          ansible_host: 192.168.1.230
+          ansible_user: rupert
+          mac: e4:5f:01:6e:1a:e4

@@ -1,0 +1,31 @@
+{
+  "kafka": {
+    "connection": {
+      "bootstrap.servers": "{{ kafka_bootstrap_servers }}"
+    },
+    "topics": {{ kafka_topics | to_nice_json(indent=2) | indent(4, true) }},
+    "dead_letter_topic": {{ kafka_dead_letter_topic | to_json }},
+    "consumer": {
+      "group.id": "{{ kafka_consumer_group_id }}",
+      "auto.offset.reset": "{{ kafka_auto_offset_reset }}"
+    }
+  },
+  "logging": {
+    "log_directory": "{{ logging_directory }}",
+    "rotation": "{{ logging_rotation }}",
+    "retention": "{{ logging_retention }}",
+    "level": "{{ logging_level }}",
+    "allow_sensitive_processing_errors": {{ allow_sensitive_processing_errors | to_json }},
+    "allow_sensitive_trace_payloads": {{ allow_sensitive_trace_payloads | to_json }},
+    "trace_payload_allowed_fields": {
+      "*": ["topic", "action"]
+    }
+  },
+  "audio": {
+    "allowed_media_roots": [
+      "{{ allowed_media_roots }}"
+  ],
+  "allowed_url_schemes": [],
+  "allowed_url_hosts": []
+  }
+}
