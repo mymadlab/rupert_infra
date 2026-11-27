@@ -18,7 +18,6 @@ kafka_version: 4.2.0
 logging_directory: "{{ app_directory }}/log"
 logging_rotation: 10 MB
 logging_retention: 7 days
-logging_level: INFO
 
 # NGINX Unit Rupert Flask app
 nginx_unit_web_directory: "{{ user_home_directory }}/app/web"
@@ -30,10 +29,11 @@ rupert_venv_version: 0.0.1
 beartype_version: 0.22.0
 confluent_kafka_version: 2.14.0
 flask_version: 3.1.0
-loguru_version: 0.7.0
+loguru_version: 0.7.3
 
 ## Rupert Audio Player
 python_vlc_version: 3.0.0
+allowed_media_roots: "{{ user_home_directory }}/Music"
 
 ## Rupert Device Services
 tinytuya_version: 1.17.0

@@ -7,6 +7,9 @@
       when: deploy == 'present'
     - import_tasks: tasks/install/rupert-venv.yaml
       when: deploy == 'present'
+    - import_tasks: tasks/install/kafka-topics.yaml
+      run_once: true
+      when: deploy == 'present'
     - import_tasks: tasks/uninstall/kafka.yaml
       when: deploy == 'absent'
     - import_tasks: tasks/uninstall/nginx-unit.yaml

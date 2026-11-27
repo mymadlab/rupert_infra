@@ -26,6 +26,24 @@ ansible-vault view inventories/<env>/group_vars/all/vault.yaml
 
 Many software and library versions can be updated by editing the values in playbooks/group_vars/all.yaml
 
+### Kafka dead-letter topic
+
+Each environment sets `kafka_dead_letter_topic` to a key in `kafka_topics`.
+The generated configuration includes the setting. The full installation and core
+playbooks run the topic initializer once after Kafka and the virtual environment
+are installed, and before application services start. Provisioning failures stop
+the deployment; check mode skips it. Standalone service deployments require
+topics to have been initialized already. Update both values together if
+renaming the destination. The initializer creates topics with replication factor
+one; configure a suitably replicated topic and `min.insync.replicas` separately
+when broker-failure durability is required. The configured
+`rupert_prosumer_branch` must include the updated topic initializer and consumer
+implementation before running deployment.
+
+The deployment configuration regression uses Behave, Ansible, and an importable
+`rupert_prosumer` checkout. Run `python -m behave features/deployment_config.feature`
+with that checkout on `PYTHONPATH`.
+
 ### Basic ansible usage commands to deploy
 
 ```bash
