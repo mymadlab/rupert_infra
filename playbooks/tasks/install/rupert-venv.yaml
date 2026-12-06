@@ -24,6 +24,16 @@
     dest: "{{ install_directory }}/rupert_prosumer-{{ rupert_prosumer_branch | default('main') | replace('/', '-') }}.tar.gz"
     mode: '0644'
   when: not ansible_check_mode # Check will fail if ~/install_rupert does not already exist
+- name: Clear old Prosumer source shims before extraction
+  ansible.builtin.file:
+    path: "{{ install_directory }}/rupert_prosumer_{{ rupert_prosumer_branch | default('main') }}_src/{{ item }}.py"
+    state: absent
+  loop:
+    - rupert_config
+    - rupert_logger
+    - rupert_prosumer/rupert_config
+    - rupert_prosumer/rupert_logger
+  when: not ansible_check_mode
 - name: Extract Rupert Prosumer branch archive
   ansible.builtin.unarchive:
     src: "{{ install_directory }}/rupert_prosumer-{{ rupert_prosumer_branch | default('main') | replace('/', '-') }}.tar.gz"
@@ -37,6 +47,63 @@
     cmd: /usr/bin/python3 -m venv "{{ app_directory }}/rupert_venv-{{ rupert_venv_version }}"
   args:
     creates: "{{ app_directory }}/rupert_venv-{{ rupert_venv_version }}/bin/python"
+- name: Check whether the Prosumer source includes legacy top-level shims
+  ansible.builtin.stat:
+    path: "{{ install_directory }}/rupert_prosumer_{{ rupert_prosumer_branch | default('main') }}_src/{{ item }}.py"
+  loop:
+    - rupert_config
+    - rupert_logger
+  register: prosumer_source_shims
+  when: not ansible_check_mode
+- name: Check whether the Prosumer source includes nested modules
+  ansible.builtin.stat:
+    path: "{{ install_directory }}/rupert_prosumer_{{ rupert_prosumer_branch | default('main') }}_src/rupert_prosumer/{{ item }}.py"
+  loop:
+    - rupert_config
+    - rupert_logger
+  register: prosumer_source_nested_modules
+  when: not ansible_check_mode
+- name: Create standalone Rupert module source directories
+  ansible.builtin.file:
+    path: "{{ install_directory }}/{{ item.name }}_{{ item.branch }}_src"
+    state: directory
+  loop: &rupert_modules
+    - name: rupert_config
+      branch: "{{ rupert_config_branch | default('main') }}"
+    - name: rupert_logger
+      branch: "{{ rupert_logger_branch | default('main') }}"
+  when:
+    - not ansible_check_mode
+    - prosumer_source_shims.results | selectattr('stat.exists', 'equalto', false) | list | length > 0
+- name: Download standalone Rupert module branch archives
+  ansible.builtin.get_url:
+    url: "https://github.com/mymadlab/{{ item.name }}/archive/refs/heads/{{ item.branch }}.tar.gz"
+    dest: "{{ install_directory }}/{{ item.name }}-{{ item.branch | replace('/', '-') }}.tar.gz"
+    mode: '0644'
+  loop: *rupert_modules
+  when:
+    - not ansible_check_mode
+    - prosumer_source_shims.results | selectattr('stat.exists', 'equalto', false) | list | length > 0
+- name: Extract standalone Rupert module branch archives
+  ansible.builtin.unarchive:
+    src: "{{ install_directory }}/{{ item.name }}-{{ item.branch | replace('/', '-') }}.tar.gz"
+    dest: "{{ install_directory }}/{{ item.name }}_{{ item.branch }}_src"
+    remote_src: true
+    extra_opts:
+      - --strip-components=1
+  loop: *rupert_modules
+  when:
+    - not ansible_check_mode
+    - prosumer_source_shims.results | selectattr('stat.exists', 'equalto', false) | list | length > 0
+- name: Install standalone Rupert modules into Rupert venv
+  ansible.builtin.copy:
+    src: "{{ install_directory }}/{{ item.name }}_{{ item.branch }}_src/{{ item.name }}/"
+    dest: "{{ app_directory }}/rupert_venv-{{ rupert_venv_version }}/lib/python3.12/site-packages/{{ item.name }}/"
+    remote_src: true
+  loop: *rupert_modules
+  when:
+    - not ansible_check_mode
+    - prosumer_source_shims.results | selectattr('stat.exists', 'equalto', false) | list | length > 0
 - name: Ensure Rupert Prosumer site-packages directory exists
   ansible.builtin.file:
     path: "{{ app_directory }}/rupert_venv-{{ rupert_venv_version }}/lib/python3.12/site-packages/rupert_prosumer"
@@ -47,6 +114,22 @@
     dest: "{{ app_directory }}/rupert_venv-{{ rupert_venv_version }}/lib/python3.12/site-packages/rupert_prosumer/"
     remote_src: true
   when: not ansible_check_mode # Check will fail if ~/install_rupert does not already exist
+- name: Remove obsolete Prosumer shims after migration
+  ansible.builtin.file:
+    path: "{{ app_directory }}/rupert_venv-{{ rupert_venv_version }}/lib/python3.12/site-packages/rupert_prosumer/{{ item.item }}.py"
+    state: absent
+  loop: "{{ prosumer_source_shims.results | default([]) }}"
+  when:
+    - not ansible_check_mode
+    - not item.stat.exists
+- name: Remove obsolete Prosumer nested modules after migration
+  ansible.builtin.file:
+    path: "{{ app_directory }}/rupert_venv-{{ rupert_venv_version }}/lib/python3.12/site-packages/rupert_prosumer/rupert_prosumer/{{ item.item }}.py"
+    state: absent
+  loop: "{{ prosumer_source_nested_modules.results | default([]) }}"
+  when:
+    - not ansible_check_mode
+    - not item.stat.exists
 - name: Make init_topics.py executable
   ansible.builtin.file:
     path: "{{ app_directory }}/rupert_venv/lib/python3.12/site-packages/rupert_prosumer/init_topics.py"

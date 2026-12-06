@@ -40,9 +40,19 @@ when broker-failure durability is required. The configured
 `rupert_prosumer_branch` must include the updated topic initializer and consumer
 implementation before running deployment.
 
+When the selected prosumer source no longer contains its top-level shims, the
+virtual-environment deployment also downloads `rupert_config` and
+`rupert_logger`. Their branches default to `main` and can be overridden with
+`rupert_config_branch` and `rupert_logger_branch`. Publish those branches
+before deploying a prosumer branch that depends on the standalone packages.
+When upgrading an existing copied installation, obsolete top-level shims and
+nested prosumer modules are removed if the selected source no longer includes
+them. Coordinate deployment of a Flask branch that imports `RupertLogger`
+from `rupert_logger` with the prosumer branch that removes the old exports.
+
 The deployment configuration regression uses Behave, Ansible, and an importable
-`rupert_prosumer` checkout. Run `python -m behave features/deployment_config.feature`
-with that checkout on `PYTHONPATH`.
+`rupert_prosumer`, `rupert_config`, and `rupert_logger` checkouts. Run `python -m behave features/deployment_config.feature`
+with the checkouts on `PYTHONPATH`, or install the standalone packages first.
 
 ### Basic ansible usage commands to deploy
 

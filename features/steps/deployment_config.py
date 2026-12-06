@@ -1,6 +1,7 @@
 # pylint: disable=missing-module-docstring,missing-function-docstring,not-callable
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -14,6 +15,112 @@ from init_topics import initialize_topics
 
 
 ROOT = Path(__file__).resolve().parents[2]
+
+
+@then("the virtual environment installs standalone modules and handles old shims")
+def standalone_module_installation(_context):
+	tasks = yaml.safe_load(
+		(ROOT / 'playbooks/tasks/install/rupert-venv.yaml').read_text(encoding='utf-8')
+	)
+	names = (
+		'Check whether the Prosumer source includes legacy top-level shims',
+		'Check whether the Prosumer source includes nested modules',
+		'Install standalone Rupert modules into Rupert venv',
+		'Install Rupert Prosumer into Rupert venv',
+		'Remove obsolete Prosumer shims after migration',
+		'Remove obsolete Prosumer nested modules after migration',
+	)
+	selected = [next(task for task in tasks if task['name'] == name) for name in names]
+	with tempfile.TemporaryDirectory() as directory:
+		root = Path(directory)
+		app = root / 'app'
+		source = root / 'source'
+		site_packages = app / 'rupert_venv-test/lib/python3.12/site-packages'
+		prosumer = site_packages / 'rupert_prosumer'
+		prosumer.mkdir(parents=True)
+		(prosumer / 'rupert_prosumer').mkdir()
+		for name in ('rupert_config', 'rupert_logger'):
+			target = source / f'{name}_main_src' / name
+			target.parent.mkdir(parents=True)
+			shutil.copytree(ROOT.parent / name / name, target,
+							ignore=shutil.ignore_patterns('__pycache__'))
+			(prosumer / f'{name}.py').write_text('legacy = True\n', encoding='utf-8')
+			(prosumer / 'rupert_prosumer' / f'{name}.py').write_text(
+				'legacy = True\n', encoding='utf-8'
+			)
+		prosumer_source = source / 'rupert_prosumer_main_src'
+		prosumer_source.mkdir()
+		shutil.copy(ROOT.parent / 'rupert_prosumer/__init__.py', prosumer_source)
+		shutil.copytree(ROOT.parent / 'rupert_prosumer/rupert_prosumer',
+						prosumer_source / 'rupert_prosumer',
+						ignore=shutil.ignore_patterns('__pycache__'))
+		for name in ('rupert_config', 'rupert_logger'):
+			(prosumer_source / f'{name}.py').write_text('stale = True\n', encoding='utf-8')
+			(prosumer_source / 'rupert_prosumer' / f'{name}.py').write_text(
+				'stale = True\n', encoding='utf-8'
+			)
+		playbook = root / 'install.yaml'
+		play = {
+			'hosts': 'localhost', 'gather_facts': False,
+			'vars': {'app_directory': str(app), 'install_directory': str(source),
+					 'rupert_venv_version': 'test', 'ansible_connection': 'local',
+					 'ansible_python_interpreter': sys.executable},
+			'tasks': selected,
+		}
+		playbook.write_text(yaml.safe_dump([play]), encoding='utf-8')
+		clear_task = next(task for task in tasks
+						  if task['name'] == 'Clear old Prosumer source shims before extraction')
+		clear_playbook = root / 'clear.yaml'
+		clear_playbook.write_text(
+			yaml.safe_dump([dict(play, tasks=[clear_task])]), encoding='utf-8'
+		)
+		def run(*options, file=playbook):
+			result = subprocess.run(
+				[sys.executable, '-m', 'ansible.cli.playbook', '-i', 'localhost,', str(file),
+				 *options],
+				cwd=ROOT, env=dict(os.environ, ANSIBLE_ASK_VAULT_PASS='False'),
+				capture_output=True, text=True, timeout=90, check=False,
+			)
+			assert result.returncode == 0, result.stdout + result.stderr
+
+		run(file=clear_playbook)
+		for name in ('rupert_config', 'rupert_logger'):
+			assert not (prosumer_source / f'{name}.py').exists()
+			assert not (prosumer_source / 'rupert_prosumer' / f'{name}.py').exists()
+		run()
+		for name in ('rupert_config', 'rupert_logger'):
+			assert not (prosumer / f'{name}.py').exists()
+			assert not (prosumer / 'rupert_prosumer' / f'{name}.py').exists()
+		run('--check')
+		script = """
+import importlib, importlib.util, pathlib, sys
+site = pathlib.Path(sys.argv[1])
+sys.path[:0] = [str(site / 'rupert_prosumer'), str(site)]
+import rupert_config, rupert_logger, rupert_prosumer
+assert pathlib.Path(rupert_config.__file__).is_relative_to(site)
+assert pathlib.Path(rupert_logger.__file__).is_relative_to(site)
+client = importlib.import_module('rupert_prosumer.rupert_prosumer')
+assert client.RupertConfig is rupert_config.RupertConfig
+assert client.RupertLogger is rupert_logger.RupertLogger
+assert not hasattr(rupert_prosumer, 'RupertConfig') and not hasattr(rupert_prosumer, 'RupertLogger')
+assert importlib.util.find_spec('rupert_prosumer.rupert_config') is None
+assert importlib.util.find_spec('rupert_prosumer.rupert_logger') is None
+"""
+		result = subprocess.run([sys.executable, '-c', script, str(site_packages)],
+								cwd=root, capture_output=True, text=True, timeout=10, check=False)
+		assert result.returncode == 0, result.stderr
+		for name in ('rupert_config', 'rupert_logger'):
+			(prosumer_source / f'{name}.py').write_text('legacy = True\n', encoding='utf-8')
+			(prosumer_source / 'rupert_prosumer' / f'{name}.py').write_text(
+				'legacy = True\n', encoding='utf-8'
+			)
+			(source / f'{name}_main_src').rename(source / f'{name}_unavailable')
+		run()
+		for name in ('rupert_config', 'rupert_logger'):
+			assert (prosumer / f'{name}.py').read_text(encoding='utf-8') == 'legacy = True\n'
+			assert (prosumer / 'rupert_prosumer' / f'{name}.py').read_text(
+				encoding='utf-8'
+			) == 'legacy = True\n'
 
 
 @then("the rendered {environment} configuration provisions and accepts the dead-letter topic")
