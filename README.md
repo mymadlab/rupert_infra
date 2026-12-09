@@ -8,7 +8,7 @@ Responsible for deploying Ruperts infrastructure
 You will need to generated an encrypted ansible vault and store the value of ansible_become_pass.
 
 ```bash
-# Create vault and add values for ansible_become_pass, tinytuya_api_key, and tinytuya_api_secret
+# Create vault and add values for airnow_api_token, ansible_become_pass, tinytuya_api_key, and tinytuya_api_secret
 ansible-vault create inventories/<env>/group_vars/all/vault.yaml
 ```
 
@@ -87,24 +87,24 @@ These Ansible playbooks are meant to be used against Raspberry PI 4 hardware run
 
 ### System Packages
 
- - Python 3.12
- - Python3.12 Venv
- - Open JDK 2.1 JRE Headless
- - VLC Media Player
+- Python 3.12
+- Python3.12 Venv
+- Open JDK 2.1 JRE Headless
+- VLC Media Player
 
 ### Other Software
 
- - Kafka 2.13-4.20
- - Unit
+- Kafka 2.13-4.20
+- Unit
 
 ### Python Modules
 
-  - [beartype ~= 0.22.0](https://pypi.org/project/beartype/)
-  - [confluent_kafka ~= 2.14.0](https://pypi.org/project/confluent-kafka/)
-  - [flask ~= 3.1.0](https://pypi.org/project/Flask/)
-  - [python-vlc ~= 3.0.0](https://pypi.org/project/python-vlc/)
-  - [tinytuya ~= 1.17.0](https://pypi.org/project/tinytuya/)
-	- [loguru ~= 0.7.0](https://github.com/Delgan/loguru)
+- [beartype ~= 0.22.0](https://pypi.org/project/beartype/)
+- [confluent_kafka ~= 2.14.0](https://pypi.org/project/confluent-kafka/)
+- [flask ~= 3.1.0](https://pypi.org/project/Flask/)
+- [python-vlc ~= 3.0.0](https://pypi.org/project/python-vlc/)
+- [tinytuya ~= 1.17.0](https://pypi.org/project/tinytuya/)
+- [loguru ~= 0.7.0](https://github.com/Delgan/loguru)
 
 ## Gists
 
